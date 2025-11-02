@@ -1,0 +1,224 @@
+@model PharmaCube.Web.Models.ViewModels.POSViewModel
+@{
+    ViewData["Title"] = "Point of Sale";
+}
+
+<h1>@ViewData["Title"]</h1>
+<hr />
+
+@if (TempData["Success"] != null)
+{
+    <div class="alert alert-success alert-dismissible fade show">
+        @TempData["Success"]
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+}
+@if (TempData["Error"] != null)
+{
+    <div class="alert alert-danger alert-dismissible fade show">
+        @TempData["Error"]
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+}
+
+<div class="row">
+    <!-- Medicine Search Section -->
+    <div class="col-md-7">
+        <div class="card">
+            <div class="card-header">
+                <h5>Add Medicines to Cart</h5>
+            </div>
+            <div class="card-body">
+                <div class="mb-3">
+                    <label class="form-label">Search Medicine</label>
+                    <input type="text" id="medicineSearch" class="form-control" placeholder="Type medicine name..." autocomplete="off" />
+                    <div id="searchResults" class="list-group mt-2" style="display:none;"></div>
+                </div>
+                <div id="selectedMedicineInfo" style="display:none;">
+                    <div class="alert alert-info">
+                        <strong id="selectedMedicineName"></strong><br/>
+                        Batch: <span id="selectedBatch"></span> | 
+                        Available: <span id="selectedStock"></span> | 
+                        Price: <span id="selectedPrice"></span>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-6">
+                            <label class="form-label">Quantity</label>
+                            <input type="number" id="quantityInput" class="form-control" min="1" value="1" />
+                        </div>
+                        <div class="col-md-6 d-flex align-items-end">
+                            <button type="button" id="addToCartBtn" class="btn btn-primary w-100">Add to Cart</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Cart Section -->
+    <div class="col-md-5">
+        <div class="card">
+            <div class="card-header bg-primary text-white">
+                <h5>Shopping Cart</h5>
+            </div>
+            <div class="card-body">
+                <table class="table table-sm" id="cartTable">
+                    <thead>
+                        <tr>
+                            <th>Medicine</th>
+                            <th>Qty</th>
+                            <th>Price</th>
+                            <th></th>
+                        </tr>
+                    </thead>
+                    <tbody id="cartItems">
+                        <tr id="emptyCart">
+                            <td colspan="4" class="text-center text-muted">Cart is empty</td>
+                        </tr>
+                    </tbody>
+                    <tfoot>
+                        <tr>
+                            <th colspan="2">Total:</th>
+                            <th id="cartTotal">$0.00</th>
+                            <th></th>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+            <div class="card-footer">
+                <form asp-action="FinalizeSale" method="post" id="checkoutForm">
+                    <div class="mb-3">
+                        <label class="form-label">Customer Name (Optional)</label>
+                        <input type="text" name="customerName" class="form-control" />
+                    </div>
+                    <input type="hidden" name="cartItemsJson" id="cartItemsJson" />
+                    <button type="submit" class="btn btn-success w-100" id="checkoutBtn" disabled>
+                        Complete Sale
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+let cart = [];
+let selectedMedicine = null;
+
+$(document).ready(function() {
+    // Medicine search autocomplete
+    $('#medicineSearch').on('input', function() {
+        const term = $(this).val();
+        if (term.length < 2) {
+            $('#searchResults').hide();
+            return;
+        }
+
+        $.get('@Url.Action("SearchMedicines")', { term: term }, function(data) {
+            const results = $('#searchResults');
+            results.empty();
+            
+            if (data.length === 0) {
+                results.append('<div class="list-group-item">No medicines found</div>');
+            } else {
+                data.forEach(med => {
+                    results.append(
+                        `<a href="#" class="list-group-item list-group-item-action medicine-item" data-id="${med.id}">
+                            ${med.label}
+                        </a>`
+                    );
+                });
+            }
+            results.show();
+        });
+    });
+
+    // Select medicine from search results
+    $(document).on('click', '.medicine-item', function(e) {
+        e.preventDefault();
+        const medId = $(this).data('id');
+        
+        $.get('@Url.Action("GetMedicine")', { id: medId }, function(med) {
+            selectedMedicine = med;
+            $('#medicineSearch').val('');
+            $('#searchResults').hide();
+            
+            $('#selectedMedicineName').text(med.name);
+            $('#selectedBatch').text(med.batchNumber);
+            $('#selectedStock').text(med.quantity);
+            $('#selectedPrice').text('$' + med.unitPrice.toFixed(2));
+            $('#quantityInput').attr('max', med.quantity).val(1);
+            $('#selectedMedicineInfo').show();
+        });
+    });
+
+    // Add to cart
+    $('#addToCartBtn').click(function() {
+        if (!selectedMedicine) return;
+
+        const qty = parseInt($('#quantityInput').val());
+        if (qty <= 0 || qty > selectedMedicine.quantity) {
+            alert('Invalid quantity');
+            return;
+        }
+
+        // Check if medicine already in cart
+        const existingIndex = cart.findIndex(item => item.MedicineId === selectedMedicine.id);
+        if (existingIndex >= 0) {
+            cart[existingIndex].Quantity += qty;
+        } else {
+            cart.push({
+                MedicineId: selectedMedicine.id,
+                MedicineName: selectedMedicine.name,
+                Quantity: qty,
+                UnitPrice: selectedMedicine.unitPrice,
+                AvailableStock: selectedMedicine.quantity
+            });
+        }
+
+        updateCart();
+        selectedMedicine = null;
+        $('#selectedMedicineInfo').hide();
+    });
+
+    // Remove from cart
+    $(document).on('click', '.remove-item', function() {
+        const index = $(this).data('index');
+        cart.splice(index, 1);
+        updateCart();
+    });
+
+    // Checkout form submit
+    $('#checkoutForm').submit(function() {
+        $('#cartItemsJson').val(JSON.stringify(cart));
+    });
+});
+
+function updateCart() {
+    const tbody = $('#cartItems');
+    tbody.empty();
+
+    if (cart.length === 0) {
+        tbody.append('<tr id="emptyCart"><td colspan="4" class="text-center text-muted">Cart is empty</td></tr>');
+        $('#checkoutBtn').prop('disabled', true);
+    } else {
+        cart.forEach((item, index) => {
+            const lineTotal = item.Quantity * item.UnitPrice;
+            tbody.append(
+                `<tr>
+                    <td>${item.MedicineName}</td>
+                    <td>${item.Quantity}</td>
+                    <td>$${lineTotal.toFixed(2)}</td>
+                    <td><button type="button" class="btn btn-sm btn-danger remove-item" data-index="${index}">×</button></td>
+                </tr>`
+            );
+        });
+        $('#checkoutBtn').prop('disabled', false);
+    }
+
+    const total = cart.reduce((sum, item) => sum + (item.Quantity * item.UnitPrice), 0);
+    $('#cartTotal').text('$' + total.toFixed(2));
+}
+</script>
+}

@@ -1,0 +1,59 @@
+@model IEnumerable<PharmaCube.Web.Models.Domain.Medicine>
+@{
+    ViewData["Title"] = "Medicines";
+}
+<h1>Medicines</h1>
+<form method="get" class="mb-3">
+    <div class="input-group">
+        <input name="search" value="@ViewBag.Search" class="form-control" placeholder="Search by name" />
+        <button class="btn btn-primary" type="submit">Search</button>
+        <a class="btn btn-secondary" href="@Url.Action("Index")">Clear</a>
+        <a class="btn btn-success ms-auto" href="@Url.Action("Create")">Add Medicine</a>
+    </div>
+</form>
+<table class="table table-striped">
+    <thead>
+        <tr>
+            <th>Name</th>
+            <th>Batch No.</th>
+            <th>Supplier</th>
+            <th>Quantity</th>
+            <th>Expiry</th>
+            <th>Unit Price</th>
+            <th></th>
+        </tr>
+    </thead>
+    <tbody>
+    @foreach (var item in Model)
+    {
+        <tr>
+            <td>@item.Name</td>
+            <td>@item.BatchNumber</td>
+            <td>@item.Supplier?.Name</td>
+            <td>@item.Quantity</td>
+            <td>@item.ExpiryDate.ToString("yyyy-MM-dd")</td>
+            <td>@item.UnitPrice.ToString("C")</td>
+            <td>
+                <a class="btn btn-sm btn-outline-primary" href="@Url.Action("Edit", new { id = item.Id })">Edit</a>
+                <a class="btn btn-sm btn-outline-secondary" href="@Url.Action("Details", new { id = item.Id })">Details</a>
+                <a class="btn btn-sm btn-outline-danger" href="@Url.Action("Delete", new { id = item.Id })">Delete</a>
+            </td>
+        </tr>
+    }
+    </tbody>
+</table>
+@if ((int)ViewBag.TotalPages > 1)
+{
+    <nav>
+        <ul class="pagination">
+            @for (int p = 1; p <= (int)ViewBag.TotalPages; p++)
+            {
+                var active = (int)ViewBag.Page == p ? "active" : "";
+                <li class="page-item @active">
+                    <a class="page-link" href="@Url.Action("Index", new { page = p, search = ViewBag.Search })">@p</a>
+                </li>
+            }
+        </ul>
+    </nav>
+}
+

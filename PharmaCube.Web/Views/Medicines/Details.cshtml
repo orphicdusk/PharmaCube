@@ -1,0 +1,16 @@
+@model PharmaCube.Web.Models.Domain.Medicine
+@{
+    ViewData["Title"] = "Medicine Details";
+}
+<h1>Medicine Details</h1>
+<dl class="row">
+    <dt class="col-sm-3">Name</dt><dd class="col-sm-9">@Model.Name</dd>
+    <dt class="col-sm-3">Batch No.</dt><dd class="col-sm-9">@Model.BatchNumber</dd>
+    <dt class="col-sm-3">Supplier</dt><dd class="col-sm-9">@Model.Supplier?.Name</dd>
+    <dt class="col-sm-3">Quantity</dt><dd class="col-sm-9">@Model.Quantity</dd>
+    <dt class="col-sm-3">Expiry Date</dt><dd class="col-sm-9">@Model.ExpiryDate.ToString("yyyy-MM-dd")</dd>
+    <dt class="col-sm-3">Unit Price</dt><dd class="col-sm-9">@Model.UnitPrice.ToString("C")</dd>
+</dl>
+<a class="btn btn-primary" href="@Url.Action("Edit", new { id = Model.Id })">Edit</a>
+<a class="btn btn-secondary" href="@Url.Action("Index")">Back</a>
+

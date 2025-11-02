@@ -1,0 +1,28 @@
+@model IEnumerable<PharmaCube.Web.Models.Domain.Medicine>
+@{
+    ViewData["Title"] = "Near Expiry";
+}
+<h1>Near Expiry (within @ViewBag.Days days, by @ViewBag.Cutoff)</h1>
+<table class="table table-striped">
+    <thead>
+        <tr>
+            <th>Name</th>
+            <th>Supplier</th>
+            <th>Quantity</th>
+            <th>Expiry</th>
+        </tr>
+    </thead>
+    <tbody>
+    @foreach (var item in Model)
+    {
+        <tr>
+            <td>@item.Name</td>
+            <td>@item.Supplier?.Name</td>
+            <td>@item.Quantity</td>
+            <td class="text-danger fw-bold">@item.ExpiryDate.ToString("yyyy-MM-dd")</td>
+        </tr>
+    }
+    </tbody>
+</table>
+<a class="btn btn-secondary" href="@Url.Action("Index")">Back</a>
+
